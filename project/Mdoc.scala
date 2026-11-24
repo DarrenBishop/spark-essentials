@@ -12,6 +12,8 @@ object Mdoc extends AutoPlugin {
 
   import MdocPlugin.autoImport.*
 
+  import DocusaurusPlugin.autoImport.docusaurusPublishGhpages
+
   trait Keys {
     type Settings = Seq[Setting[?]]
     lazy val mdocDirectory = settingKey[File]("Directory containing Markdown docs")
@@ -103,5 +105,13 @@ object Mdoc extends AutoPlugin {
         "--exclude .DS_Store",
       ),
       mdocExtraArguments ++= mdocumentedInsAndOuts.value,
+      publish := {
+        if (isDocProject.value) {
+          docusaurusPublishGhpages.value
+        }
+        else {
+          false
+        }
+      }
     )
 }

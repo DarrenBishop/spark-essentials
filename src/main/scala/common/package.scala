@@ -1,4 +1,4 @@
-import org.apache.spark.sql.{Column, DataFrame, SparkSession}
+import org.apache.spark.sql.{Column, DataFrame, Dataset, SparkSession}
 
 import java.nio.file.Path
 import java.util.Properties
@@ -16,7 +16,7 @@ package object common {
 
   def noProps = new Properties()
 
-  implicit class LocalSparkSession(val builder: SparkSession.Builder) extends AnyVal {
+  implicit class SparkSessionBuilderOps(val builder: SparkSession.Builder) extends AnyVal {
     def legacyDates(): SparkSession.Builder = builder
       .config("spark.sql.legacy.timeParserPolicy", "LEGACY")
 
@@ -25,6 +25,17 @@ package object common {
       .config("spark.driver.bindAddress", LocalSession.host)
       .config("spark.driver.host", LocalSession.host)
       .getOrCreate()
+  }
+
+  implicit class SparkSessionOps(val session: SparkSession) extends AnyVal {
+    def readTable(table: String): DataFrame = session.read
+      .format("jdbc")
+      .option("driver", DB.driver)
+      .option("url", DB.url)
+      .option("user", DB.user)
+      .option("password", DB.password)
+      .option("dbtable", s"public.$table")
+      .load()
   }
 
   implicit def pathToString(path: Path): String = path.toString
@@ -39,16 +50,51 @@ package object common {
 
   type ColumnSpec = Either[String, Column]
 
-  implicit class DataFrameOps(val df: DataFrame) extends AnyVal {
-    def one(): Unit = df.show(1)
-    def two(): Unit = df.show(2)
-    def five(): Unit = df.show(5)
+  private def fmtTitle(title: String): String = {
+    s"""
+      |==================================================
+      |$title""".stripMargin
+  }
+
+  sealed abstract class JoinType(val `type`: String) {
+    override def toString: String = `type`
+  }
+  case object Inner extends JoinType("inner")
+  case object Outer extends JoinType("outer")
+  case object LeftOuter extends JoinType("left_outer")
+  case object RightOuter extends JoinType("right_outer")
+  case object LeftSemi extends JoinType("left_semi")
+  case object RightSemi extends JoinType("right_semi")
+  case object LeftAnti extends JoinType("left_anti")
+  case object RightAnti extends JoinType("right_anti")
+
+  implicit class DatasetOps[T](val ds: Dataset[T]) extends AnyVal {
+    // Show ops
+    def one(): Unit = ds.show(1)
+    def one(title: String): Unit = title := one()
+    def two(): Unit = ds.show(2)
+    def two(title: String): Unit = title := two()
+    def five(): Unit = ds.show(5)
+    def five(title: String): Unit = title := five()
+
+    // Project ops
     def selectX(column: ColumnSpec, rest: ColumnSpec*): DataFrame = {
-      df.select((column +: rest).map {
+      ds.select((column +: rest).map {
         case Left(string) => new Column(string)
         case Right(column) => column
       }: _*)
     }
+
+    // Column renaming ops
+    def apply(renames: Map[String, String]): DataFrame = ds.withColumnsRenamed(renames)
+    def rename(renames: Map[String, String]): DataFrame = apply(renames)
+    def apply(rename: (String, String), more: (String, String)*): DataFrame = apply((rename +: more).toMap)
+    def rename(rename: (String, String), more: (String, String)*): DataFrame = apply(rename, more: _*)
+    def prefixed(prefix: String): DataFrame = apply(ds.columns.map(col => col -> s"$prefix$col").toMap)
+
+    // Join ops
+    def join(other: Dataset[T], `type`: JoinType, on: String, and: String*): DataFrame =
+      ds.join(other, on +: and, `type`.toString)
   }
 
   implicit def stringToColumnSpec(string: String): ColumnSpec = Left(string)
@@ -58,8 +104,12 @@ package object common {
     def := (name: String): Column = column as name
   }
 
-  implicit class StringColumnOps(val name: String) extends AnyVal {
+  implicit class StringSparkOps(val name: String) extends AnyVal {
     def := (column: Column): Column = column := name
+    def := (thunk: => Unit): Unit = {
+      println(fmtTitle(name))
+      thunk
+    }
   }
 
   implicit class ColumnInterpolator(val sc: StringContext) extends AnyVal {

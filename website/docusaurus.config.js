@@ -5,6 +5,7 @@
 
 import {themes as prismThemes} from 'prism-react-renderer';
 import title from 'title';
+import remarkGithubAdmonitionsToDirectives from 'remark-github-admonitions-to-directives';
 
 // `strip`  = patterns removed before casing (RegExp or string)
 // `special` = title()'s acronym/stop-word dictionary
@@ -105,6 +106,9 @@ const config = {
                         const titleById = Object.fromEntries(args.docs.map((d) => [d.id, d.title]));
                         return normaliseSidebarLabels(items, titleById);
                     },
+                    beforeDefaultRemarkPlugins: [
+                        remarkGithubAdmonitionsToDirectives,
+                    ],
                 },
                 // No blog on a course-notes site.
                 blog: false,
@@ -156,6 +160,10 @@ const config = {
                     },
                 ],
                 copyright: `Copyright © ${new Date().getFullYear()} Darren Bishop. Built with Docusaurus.`,
+            },
+            tableOfContents: {
+                minHeadingLevel: 2,
+                maxHeadingLevel: 4,
             },
             prism: {
                 theme: prismThemes.github,
