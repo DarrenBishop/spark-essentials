@@ -58,5 +58,28 @@ object JoinsExercises {
       .join(maxSalaryDF, "emp_no")
       .orderBy($"emp_no", $"salary".desc)
       .show(100)
+
+    // Answer 2
+    val deptManagerDF = spark.read
+      .format("jdbc")
+      .option("driver", DB.driver)
+      .option("url", DB.url)
+      .option("user", DB.user)
+      .option("password", DB.password)
+      .option("dbtable", "public.dept_manager")
+      .load()
+
+    "Never managerial employees" := employeesDF
+      .join(deptManagerDF, "emp_no", "left_anti")
+      .orderBy($"last_name", $"first_name")
+      .show(100)
+
+    "Managerial employees" := employeesDF
+      .join(deptManagerDF, "emp_no", "left_semi")
+      .orderBy($"last_name", $"first_name")
+      .show(100)
+
+    // Answer 3
+
   }
 }
