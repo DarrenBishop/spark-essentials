@@ -2,7 +2,7 @@ package part2.dataframes
 
 import org.apache.spark.sql.SparkSession
 import org.apache.spark.sql.functions.{column, expr, zeroifnull}
-import common.{DataFrameOps, _}
+import common._
 
 /**
  * Exercises:
