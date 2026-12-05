@@ -1,4 +1,5 @@
 # User Defined Functions (UDFs)
+
 ```scala mdoc:invisible
 import org.apache.spark.sql.SparkSession
 
@@ -15,6 +16,9 @@ val moviesDF = spark.read
 ```
 
 ## Defining a UDF
+
+> [!NOTE]
+> User defined functions provide custom logic whenever DataFrames API is not enough
 
 ### Basic
 
@@ -42,6 +46,14 @@ val moviesDF = spark.read
 
 ### Multiple Arguments
 
+> [!NOTE]
+> Can run on multiple columns - same steps, just multi-arg Scala functions
+
+> [!WARNING]
+> Scala 2 does not support vararg lambdas!
+>
+> Spark can use _methods_, but be careful with the receiver (`this` object),
+> as it can lead to serialization issues
 ```scala mdoc:invisible
 val carsDF = spark.read
   .json(docs / "cars.json")
