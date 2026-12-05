@@ -19,11 +19,11 @@ const normalise = (label, {strip = [], special = []} = {}) => {
 
 const CATEGORY = {
     strip:   [/^m\d+-/],              // drops m1-, m2-, m10-, … (one regex covers all)
-    special: ['IO', 'API', 'JSON', 'JVM', 'DataFrame', 'DataFrames'],
+    special: ['IO', 'API', 'JSON', 'JVM', 'DataFrame', 'DataFrames', 'UDF', 'UDFs', 'UDAF', 'UDAFs'],
 };
 
 const DOCUMENT = {
-    special: ['IO', 'API', 'JSON', 'JVM', 'DataFrame', 'DataFrames'],
+    special: ['IO', 'API', 'JSON', 'JVM', 'DataFrame', 'DataFrames', 'UDF', 'UDFs', 'UDAF', 'UDAFs'],
 };
 
 function normaliseSidebarLabels(items, titleById) {
