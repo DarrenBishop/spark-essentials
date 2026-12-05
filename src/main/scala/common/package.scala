@@ -44,9 +44,13 @@ package object common {
     def / (path: String): Path = Path.of(parent.toString, path)
   }
 
-  object target {
-    def / (path: String): Path = Path.of("target/spark/data") / path
+  sealed abstract class Resource(val root: String) {
+    def / (path: String): Path = Path.of(root) / path
   }
+  object resources extends Resource("src/main/resources")
+  object data extends Resource(resources / "data")
+  object target extends Resource("target/spark/data")
+  object docs extends Resource("path/to")
 
   type ColumnSpec = Either[String, Column]
 
@@ -68,15 +72,15 @@ package object common {
   case object LeftAnti extends JoinType("left_anti")
   case object RightAnti extends JoinType("right_anti")
 
-  implicit class DatasetOps[T](val ds: Dataset[T]) extends AnyVal {
-    // Show ops
-    def one(): Unit = ds.show(1)
-    def one(title: String): Unit = title := one()
-    def two(): Unit = ds.show(2)
-    def two(title: String): Unit = title := two()
-    def five(): Unit = ds.show(5)
-    def five(title: String): Unit = title := five()
+  implicit class DatasetShowOps[T](val ds: Dataset[T]) extends AnyVal {
+    private def aux(rows: Int, title: String, truncate: Boolean): Unit = title := ds.show(rows, truncate)
+    def one(title: String = "", truncate: Boolean = true): Unit = aux(1, title, truncate)
+    def two(title: String = "", truncate: Boolean = true): Unit = aux(2, title, truncate)
+    def five(title: String = "", truncate: Boolean = true): Unit = aux(5, title, truncate)
+    def wide(rows: Int = 20): Unit = ds.show(20, truncate = false)
+  }
 
+  implicit class DatasetOps[T](val ds: Dataset[T]) extends AnyVal {
     // Project ops
     def selectX(column: ColumnSpec, rest: ColumnSpec*): DataFrame = {
       ds.select((column +: rest).map {
@@ -107,7 +111,7 @@ package object common {
   implicit class StringSparkOps(val name: String) extends AnyVal {
     def := (column: Column): Column = column := name
     def := (thunk: => Unit): Unit = {
-      println(fmtTitle(name))
+      if (name.nonEmpty) println(fmtTitle(name))
       thunk
     }
   }
