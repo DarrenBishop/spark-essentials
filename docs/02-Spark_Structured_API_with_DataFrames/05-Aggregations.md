@@ -48,8 +48,8 @@ moviesDF.selectExpr("max(IMDB_Rating)").show()
 
 ### `min_by` & `max_by`
 ```scala mdoc
-moviesDF.select(min($"IMDB_Rating"), min_by($"Title", $"IMDB_Rating")).show()
-moviesDF.selectExpr("max(IMDB_Rating)", "max_by(Title, IMDB_Rating)").show()
+moviesDF.select(min($"IMDB_Rating"), min_by($"Title", $"IMDB_Rating")).show(truncate = false)
+moviesDF.selectExpr("max(IMDB_Rating)", "max_by(Title, IMDB_Rating)").show(truncate = false)
 ```
 
 > [!WARNING]
