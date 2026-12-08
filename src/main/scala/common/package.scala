@@ -75,9 +75,12 @@ package object common {
   implicit class DatasetShowOps[T](val ds: Dataset[T]) extends AnyVal {
     private def aux(rows: Int, title: String, truncate: Boolean): Unit = title := ds.show(rows, truncate)
     def one(title: String = "", truncate: Boolean = true): Unit = aux(1, title, truncate)
+    def oneW(title: String = ""): Unit = one(title, truncate= false)
     def two(title: String = "", truncate: Boolean = true): Unit = aux(2, title, truncate)
+    def twoW(title: String = ""): Unit = two(title, truncate = false)
     def five(title: String = "", truncate: Boolean = true): Unit = aux(5, title, truncate)
-    def wide(rows: Int = 20): Unit = ds.show(20, truncate = false)
+    def fiveW(title: String = ""): Unit = five(title, truncate = false)
+    def wide(rows: Int = 20): Unit = ds.show(rows, truncate = false)
   }
 
   implicit class DatasetOps[T](val ds: Dataset[T]) extends AnyVal {
