@@ -101,6 +101,7 @@ object Mdoc extends AutoPlugin {
         "--no-livereload",
         "--verbose true",
         "--allow-code-fence-indented",
+        "--allow-code-fence-blockquote",
         "--exclude **/.DS_Store",
         "--exclude .DS_Store",
       ),
