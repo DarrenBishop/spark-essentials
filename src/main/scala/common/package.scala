@@ -116,6 +116,7 @@ package object common {
     def := (thunk: => Unit): Unit = {
       if (name.nonEmpty) println(fmtTitle(name))
       thunk
+      println
     }
   }
 
