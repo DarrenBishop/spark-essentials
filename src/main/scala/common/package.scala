@@ -1,9 +1,14 @@
-import org.apache.spark.sql.{Column, DataFrame, Dataset, SparkSession}
+import org.apache.spark.sql.{Column, DataFrame, DataFrameReader, Dataset, SparkSession}
 
 import java.nio.file.Path
 import java.util.Properties
 
-package object common {
+trait ImplicitOps {
+  def pathToString(path: Path): String
+}
+
+package object common { outer =>
+
   def debug(): Unit = {
     println(s"Debug: detected and using ${LocalSession.host} for Spark bind-address...")
 
@@ -28,24 +33,50 @@ package object common {
   }
 
   implicit class SparkSessionOps(val session: SparkSession) extends AnyVal {
-    def readTable(table: String): DataFrame = session.read
-      .format("jdbc")
-      .option("driver", DB.driver)
-      .option("url", DB.url)
-      .option("user", DB.user)
-      .option("password", DB.password)
-      .option("dbtable", s"public.$table")
-      .load()
+    def readTable(table: String): DataFrame = session.read.table(table)
+    def readCsv(path: Path, header: Boolean = true, inferSchema: Boolean = true, sep: String = ", ", nullValue: String = ""): DataFrame =
+      session.read.csv(path, header, inferSchema, sep, nullValue)
   }
 
-  implicit def pathToString(path: Path): String = path.toString
+  implicit class DataFrameReaderOps(val reader: DataFrameReader) extends AnyVal {
+    def table(table: String): DataFrame =
+      reader
+        .format("jdbc")
+        .option("driver", DB.driver)
+        .option("url", DB.url)
+        .option("user", DB.user)
+        .option("password", DB.password)
+        .option("dbtable", s"public.$table")
+        .load()
+
+    def json(path: Path, inferSchema: Boolean = true): DataFrame =
+      reader
+        .option("inferSchema", inferSchema)
+        .json(path)
+
+    def csv(path: Path, header: Boolean = true, inferSchema: Boolean = true, sep: String = ", ", nullValue: String = ""): DataFrame =
+      reader
+        .option("header", header)
+        .option("inferSchema", inferSchema)
+        .option("sep", sep)
+        .option("nullValue", nullValue)
+        .csv(path)
+  }
 
   implicit class PathOps(parent: Path) {
     def / (path: String): Path = Path.of(parent.toString, path)
   }
 
+  implicit def pathToString(path: Path): String = path.toString
+
+  case object implicits {
+    case object hide extends ImplicitOps {
+      def pathToString(path: Path): String = outer.pathToString(path)
+    }
+  }
+
   sealed abstract class Resource(val root: String) {
-    def / (path: String): Path = Path.of(root) / path
+    def / (path: String): Path = Path.of(root, path)
   }
   object resources extends Resource("src/main/resources")
   object data extends Resource(resources / "data")
