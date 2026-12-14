@@ -14,14 +14,43 @@ object Mdoc extends AutoPlugin {
 
   import DocusaurusPlugin.autoImport.docusaurusPublishGhpages
 
+  case class OptionOps[U](ou: Option[U]) {
+    def as[V](value: => V): Option[V] = ou.map(_ => value)
+  }
+
+  case class SettingKeyOps[U](sku: SettingKey[U]) {
+    /**
+     * If [[U]] is [[Boolean]] and is [[true]], then [[Option(value)]]; otherwise [[None]]
+     */
+    def ! [V](value: => V)(implicit ev: U <:< Boolean): Def.Initialize[Option[V]] = sku.?(u => OptionOps(u.filter(ev)).as(value))
+  }
+
+  trait Implicits {_: Singleton =>
+    type MdocOptionOps[U] = OptionOps[U]
+
+    implicit def toMdocOptionOps[U](ou: Option[U]): MdocOptionOps[U] = OptionOps(ou)
+
+    type MdocSettingKeyOps[U] = Mdoc.SettingKeyOps[U]
+
+    implicit def toMdocSettingKeyOps[U](sku: SettingKey[U]): MdocSettingKeyOps[U] = SettingKeyOps(sku)
+  }
+
   trait Keys {
     type Settings = Seq[Setting[?]]
     lazy val mdocDirectory = settingKey[File]("Directory containing Markdown docs")
 
-    lazy val mdocumented = settingKey[Boolean]("A flag indicating whether a project is documented for Mdoc i.e. it has a docs subdirectory")
+    lazy val mdocDocumented = settingKey[Boolean]("A flag indicating whether a project is documented for Mdoc i.e. it has a docs subdirectory")
+
+    lazy val mdocVerbose = settingKey[Boolean]("Include additional diagnostics for debugging potential problems; mirrors CLI")
+    lazy val mdocNoLiveReload = settingKey[Boolean]("Don't start a LiveReload server under --watch mode; mirrors CLI")
+    lazy val mdocAllowCodeFenceIndented = settingKey[Boolean]("Allow indented code fence blocks; mirrors CLI")
+    lazy val mdocAllowCodeFenceBlockquote = settingKey[Boolean](
+      """Allow code fence blocks nested in a blockquote (e.g. GitHub-style admonitions),
+        |compiling and rendering them while preserving the blockquote. Opt-in during
+        |a transition period; defaults to false to preserve existing behaviour; mirrors CLI""".stripMargin)
   }
 
-  object autoImport extends Keys
+  object autoImport extends Keys with Implicits
 
   import autoImport.*
 
@@ -54,7 +83,7 @@ object Mdoc extends AutoPlugin {
   def rootDocs = Def.setting { (LocalRootProject / baseDirectory).value / "docs" }
 
   def mdocumentedDependencies =
-    Def.setting ((mdocumented.value, name.value, baseDirectory.value)) .all(ScopeFilter(inDependencies(ThisProject) && -inProjects(LocalRootProject)))
+    Def.setting ((mdocDocumented.value, name.value, baseDirectory.value)) .all(ScopeFilter(inDependencies(ThisProject) && -inProjects(LocalRootProject)))
 
   def mdocumentedInsAndOuts = Def.setting {
     val root = Seq(
@@ -87,6 +116,11 @@ object Mdoc extends AutoPlugin {
       "SCALA_VERSION" -> scalaVersion.value,
       "VERSION" -> version.value
     ),
+    mdocExtraArguments :=  Seq(),
+    mdocExtraArguments += mdocVerbose.?(_.filter(identity).as("--verbose true")).value,
+    mdocExtraArguments += mdocNoLiveReload.?(_.filter(identity).as("--no-livereload")).value,
+    mdocExtraArguments += mdocAllowCodeFenceIndented.!("--allow-code-fence-indented").value,
+    mdocExtraArguments += mdocAllowCodeFenceBlockquote.!("--allow-code-fence-blockquote").value,
   )
 
   override def projectSettings: Settings =
@@ -96,12 +130,16 @@ object Mdoc extends AutoPlugin {
       moduleName := baseDirectory.value.getName,
       mdocDirectory := baseDirectory.value / "docs",
       mdocVariables := (ThisBuild / mdocVariables).value,
-      mdocumented := (mdocDirectory.value ** "*.md").get().nonEmpty,
+      mdocDocumented := (mdocDirectory.value ** "*.md").get().nonEmpty,
+      mdocExtraArguments += mdocVerbose.!("--verbose true").value,
+      mdocExtraArguments += mdocNoLiveReload.!("--no-livereload").value,
+      mdocExtraArguments += mdocAllowCodeFenceIndented.!("--allow-code-fence-indented").value,
+      mdocExtraArguments += mdocAllowCodeFenceBlockquote.!("--allow-code-fence-blockquote").value,
+      mdocVerbose := true,
+      mdocNoLiveReload := true,
+      mdocAllowCodeFenceIndented := true,
+      mdocAllowCodeFenceBlockquote := true,
       mdocExtraArguments ++= Seq(
-        "--no-livereload",
-        "--verbose true",
-        "--allow-code-fence-indented",
-        "--allow-code-fence-blockquote",
         "--exclude **/.DS_Store",
         "--exclude .DS_Store",
       ),
