@@ -1,0 +1,3 @@
+#! /usr/bin/env bash
+
+exec docker compose exec spark-master /opt/spark/bin/spark-sql
