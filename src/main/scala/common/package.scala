@@ -1,4 +1,4 @@
-import org.apache.spark.sql.{Column, DataFrame, DataFrameReader, Dataset, SparkSession}
+import org.apache.spark.sql.{Column, DataFrame, DataFrameReader, Dataset, SaveMode, SparkSession}
 
 import java.nio.file.Path
 import java.util.Properties
@@ -37,7 +37,12 @@ package object common { outer =>
   implicit def stringToTable(name: String): Table = Table(name)
 
   implicit class SparkSessionOps(val session: SparkSession) extends AnyVal {
+
+    def readCsv(path: Path, header: Boolean = true, inferSchema: Boolean = true, sep: String = ", ", nullValue: String = ""): DataFrame =
+      session.read.csv(path, header, inferSchema, sep, nullValue)
+
     def readTable(table: Table): DataFrame = session.read.table(table.name)
+
     def getSchemaLocation(database: String): String = {
       import org.apache.spark.sql.functions.column
 
@@ -53,8 +58,31 @@ package object common { outer =>
       "Schema Locations\n" := databases.foreach(db => println(pattern.format(db, getSchemaLocation(db))))
     }
 
-    def readCsv(path: Path, header: Boolean = true, inferSchema: Boolean = true, sep: String = ", ", nullValue: String = ""): DataFrame =
-      session.read.csv(path, header, inferSchema, sep, nullValue)
+    def transferToTable(dfs: (String, DataFrame)*): Unit = {
+      dfs.foreach { transfer =>
+        val (table, df) = transfer
+
+        try {
+          df.write.mode(SaveMode.Overwrite).saveAsTable(table)
+          df.createOrReplaceTempView(table)
+        }
+        catch {
+          case _: Throwable =>
+            println(s"Could not transfer $table; possibly already transferred?")
+            try {
+              df.createOrReplaceTempView(table)
+              session.sql(s"select * from $table limit 10").first()
+              println(s"Yep, already transferred.")
+            }
+            catch {
+              case _: Throwable =>
+                println(s"Nope, something went really wrong with $table!")
+            }
+        }
+      }
+    }
+
+    def transferTables(tables: String*): Unit = transferToTable(tables.map { table => table ->  session.read.table(table: Table) }: _*)
   }
 
   implicit class DataFrameReaderOps(val reader: DataFrameReader) extends AnyVal {
@@ -103,8 +131,6 @@ package object common { outer =>
   object data extends Resource(resources / "data")
   object target extends Resource("target/spark/data")
   object docs extends Resource("path/to")
-
-  type ColumnSpec = Either[String, Column]
 
   private def fmtTitle(title: String): String = {
     s"""
@@ -155,6 +181,8 @@ package object common { outer =>
     def join(other: Dataset[T], `type`: JoinType, on: String, and: String*): DataFrame =
       ds.join(other, on +: and, `type`.toString)
   }
+
+  type ColumnSpec = Either[String, Column]
 
   implicit def stringToColumnSpec(string: String): ColumnSpec = Left(string)
   implicit def columnToColumnSpec(column: Column): ColumnSpec = Right(column)
