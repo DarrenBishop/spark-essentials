@@ -32,22 +32,43 @@ package object common { outer =>
       .getOrCreate()
   }
 
+  case class Table private (private[common] val name: String)
+
+  implicit def stringToTable(name: String): Table = Table(name)
+
   implicit class SparkSessionOps(val session: SparkSession) extends AnyVal {
-    def readTable(table: String): DataFrame = session.read.table(table)
+    def readTable(table: Table): DataFrame = session.read.table(table.name)
+    def getSchemaLocation(database: String): String = {
+      import org.apache.spark.sql.functions.column
+
+      session.sql(s"describe database extended $database")
+        .select(column("info_value"))
+        .where(column("info_name") === "Location")
+        .first().get(0).toString
+    }
+
+    def showSchemaLocation(databases: String*): Unit = {
+      val len = databases.map(_.length).max
+      val pattern = s"\t%-${len}s: %s"
+      "Schema Locations\n" := databases.foreach(db => println(pattern.format(db, getSchemaLocation(db))))
+    }
+
     def readCsv(path: Path, header: Boolean = true, inferSchema: Boolean = true, sep: String = ", ", nullValue: String = ""): DataFrame =
       session.read.csv(path, header, inferSchema, sep, nullValue)
   }
 
   implicit class DataFrameReaderOps(val reader: DataFrameReader) extends AnyVal {
-    def table(table: String): DataFrame =
+    def table(table: Table): DataFrame = {
+      println("Reading from Postgres...")
       reader
         .format("jdbc")
         .option("driver", DB.driver)
         .option("url", DB.url)
         .option("user", DB.user)
         .option("password", DB.password)
-        .option("dbtable", s"public.$table")
+        .option("dbtable", s"public.${table.name}")
         .load()
+    }
 
     def json(path: Path, inferSchema: Boolean = true): DataFrame =
       reader
@@ -151,8 +172,11 @@ package object common { outer =>
     }
   }
 
-  implicit class ColumnInterpolator(val sc: StringContext) extends AnyVal {
+  implicit class SparkInterpolator(val sc: StringContext) extends AnyVal {
     import org.apache.spark.sql.functions.{column, zeroifnull}
+
+    def table(parts: Any*): Table = Table(sc.s(parts: _*))
+    def t(parts: Any*): Table = table(parts: _*)
 
     /**
      * Money - wrap column in [[zeroifnull]]
