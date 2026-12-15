@@ -21,6 +21,7 @@ val log4jVersion = "2.25.4"
 val sparkDependencies = Seq(
   "org.apache.spark" %% "spark-core" % sparkVersion,
   "org.apache.spark" %% "spark-sql" % sparkVersion,
+  "org.apache.spark" %% "spark-hive" % sparkVersion,
 )
 
 lazy val `spark-essentials` = (project in file("."))
