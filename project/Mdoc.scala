@@ -23,6 +23,8 @@ object Mdoc extends AutoPlugin {
      * If [[U]] is [[Boolean]] and is [[true]], then [[Option(value)]]; otherwise [[None]]
      */
     def ! [V](value: => V)(implicit ev: U <:< Boolean): Def.Initialize[Option[V]] = sku.?(u => OptionOps(u.filter(ev)).as(value))
+
+    def / (path: String)(implicit ev: U <:< File): Def.Initialize[File] = sku.apply(ev(_) / path)
   }
 
   trait Implicits {_: Singleton =>
@@ -36,10 +38,16 @@ object Mdoc extends AutoPlugin {
   }
 
   trait Keys {
+    type ->[T1, T2] = (T1, T2)
+
     type Settings = Seq[Setting[?]]
     lazy val mdocDirectory = settingKey[File]("Directory containing Markdown docs")
 
     lazy val mdocDocumented = settingKey[Boolean]("A flag indicating whether a project is documented for Mdoc i.e. it has a docs subdirectory")
+
+    lazy val mdocFiles = settingKey[Seq[File ->  File]](
+    """A collection of input / output file-pairs, for inclusion in Mdoc processing;
+        |convenience to keep --ins and --outs balanced""".stripMargin)
 
     lazy val mdocVerbose = settingKey[Boolean]("Include additional diagnostics for debugging potential problems; mirrors CLI")
     lazy val mdocNoLiveReload = settingKey[Boolean]("Don't start a LiveReload server under --watch mode; mirrors CLI")
@@ -82,10 +90,10 @@ object Mdoc extends AutoPlugin {
 
   def rootDocs = Def.setting { (LocalRootProject / baseDirectory).value / "docs" }
 
-  def mdocumentedDependencies =
+  def mdocDocumentedDependencies =
     Def.setting ((mdocDocumented.value, name.value, baseDirectory.value)) .all(ScopeFilter(inDependencies(ThisProject) && -inProjects(LocalRootProject)))
 
-  def mdocumentedInsAndOuts = Def.setting {
+  def mdocDocumentedInsAndOuts = Def.setting {
     val root = Seq(
       "--in", s"${rootDocs.value}",
       "--out", s"${target.value}/mdoc",
@@ -100,7 +108,7 @@ object Mdoc extends AutoPlugin {
         )
       }
     val site = docProject.value
-    val deps = mdocumentedDependencies.value.collect {
+    val deps = mdocDocumentedDependencies.value.collect {
       case (true, name, base) =>
         Seq(
           "--in", s"$base/docs",
@@ -116,7 +124,8 @@ object Mdoc extends AutoPlugin {
       "SCALA_VERSION" -> scalaVersion.value,
       "VERSION" -> version.value
     ),
-    mdocExtraArguments :=  Seq(),
+    mdocFiles := Nil,
+    mdocExtraArguments :=  Nil,
     mdocExtraArguments += mdocVerbose.?(_.filter(identity).as("--verbose true")).value,
     mdocExtraArguments += mdocNoLiveReload.?(_.filter(identity).as("--no-livereload")).value,
     mdocExtraArguments += mdocAllowCodeFenceIndented.!("--allow-code-fence-indented").value,
@@ -129,12 +138,10 @@ object Mdoc extends AutoPlugin {
     Seq(
       moduleName := baseDirectory.value.getName,
       mdocDirectory := baseDirectory.value / "docs",
+      mdocFiles := (ThisBuild / mdocFiles).value,
       mdocVariables := (ThisBuild / mdocVariables).value,
+      mdocExtraArguments := (ThisBuild / mdocExtraArguments).value,
       mdocDocumented := (mdocDirectory.value ** "*.md").get().nonEmpty,
-      mdocExtraArguments += mdocVerbose.!("--verbose true").value,
-      mdocExtraArguments += mdocNoLiveReload.!("--no-livereload").value,
-      mdocExtraArguments += mdocAllowCodeFenceIndented.!("--allow-code-fence-indented").value,
-      mdocExtraArguments += mdocAllowCodeFenceBlockquote.!("--allow-code-fence-blockquote").value,
       mdocVerbose := true,
       mdocNoLiveReload := true,
       mdocAllowCodeFenceIndented := true,
@@ -143,7 +150,11 @@ object Mdoc extends AutoPlugin {
         "--exclude **/.DS_Store",
         "--exclude .DS_Store",
       ),
-      mdocExtraArguments ++= mdocumentedInsAndOuts.value,
+      mdocExtraArguments ++= mdocDocumentedInsAndOuts.value,
+
+      mdocExtraArguments ++= mdocFiles.value.flatMap {
+        case (in, out) => Seq("--in", s"$in", "--out", s"$out")
+      },
       publish := {
         if (isDocProject.value) {
           docusaurusPublishGhpages.value

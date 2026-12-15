@@ -49,8 +49,6 @@ lazy val docs = (project in file("site"))
   .settings(
     scalacOptions ++= scalacOptionsTask.value,
     javaOptions += "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
-    mdocExtraArguments ++= Seq(
-      "--in", s"${(ThisBuild / baseDirectory).value}/HadoopWindowsUserSetup.md",
-      "--out", s"${target.value}/mdoc/01-Welcome/HadoopWindowsUserSetup.md",
-    ),
+    mdocFiles +=
+      ((ThisBuild / baseDirectory).value / "HadoopWindowsUserSetup.md" -> target.value / "mdoc/01-Welcome/HadoopWindowsUserSetup.md"),
   )
