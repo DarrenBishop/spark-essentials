@@ -2,6 +2,7 @@ import org.apache.spark.sql.{Column, DataFrame, DataFrameReader, Dataset, SaveMo
 
 import java.nio.file.Path
 import java.util.Properties
+import scala.language.implicitConversions
 
 trait ImplicitOps {
   def pathToString(path: Path): String
@@ -9,7 +10,9 @@ trait ImplicitOps {
 
 package object common { outer =>
 
-  def debug(): Unit = {
+  def debug()(implicit call: Caller): Unit = {
+    println(s"Called from `${call.site}`")
+
     println(s"Debug: detected and using ${LocalSession.host} for Spark bind-address...")
 
     sys.env.filter(_._1.startsWith("DYL")).foreach(println)
@@ -124,13 +127,20 @@ package object common { outer =>
     }
   }
 
-  sealed abstract class Resource(val root: String) {
-    def / (path: String): Path = Path.of(root, path)
+  sealed abstract class Resource(val path: String) {
+    def / (child: String): Path = {
+      Path.of(path, child)
+    }
   }
   object resources extends Resource("src/main/resources")
   object data extends Resource(resources / "data")
   object target extends Resource("target/spark/data")
   object docs extends Resource("path/to")
+
+  def resource(implicit call: Caller): Resource =
+    if (call.site.contains("repl.Mdoc")) docs else data
+
+  def res(implicit call: Caller): Resource = resource
 
   private def fmtTitle(title: String): String = {
     s"""
@@ -205,6 +215,8 @@ package object common { outer =>
 
     def table(parts: Any*): Table = Table(sc.s(parts: _*))
     def t(parts: Any*): Table = table(parts: _*)
+
+    def sql(parts: Any*): String = sc.s(parts: _*).stripMargin
 
     /**
      * Money - wrap column in [[zeroifnull]]

@@ -18,23 +18,34 @@ val sparkVersion = "4.1.1"
 val postgresVersion = "42.7.7"
 val log4jVersion = "2.25.4"
 
+val sparkDependencies = Seq(
+  "org.apache.spark" %% "spark-core" % sparkVersion,
+  "org.apache.spark" %% "spark-sql" % sparkVersion,
+)
+
 lazy val `spark-essentials` = (project in file("."))
+  .dependsOn(common)
   .settings(
     //mdoc / aggregate := false,
     //publish := false,
     libraryDependencies ++= Seq(
-      "org.apache.spark" %% "spark-core" % sparkVersion,
-      "org.apache.spark" %% "spark-sql" % sparkVersion,
       // logging
       "org.apache.logging.log4j" % "log4j-api" % log4jVersion,
       "org.apache.logging.log4j" % "log4j-core" % log4jVersion,
       // postgres for DB connectivity
       "org.postgresql" % "postgresql" % postgresVersion
-    ),
+    ) ++ sparkDependencies,
+  )
+
+lazy val common = project
+  .settings(
+    libraryDependencies ++= Seq(
+      "org.scala-lang" % "scala-reflect" % scalaVersion.value,
+    ) ++ sparkDependencies
   )
 
 lazy val docs = (project in file("site"))
-  .dependsOn(`spark-essentials`)
+  .dependsOn(`spark-essentials`, common)
   .settings(
     scalacOptions ++= scalacOptionsTask.value,
     javaOptions += "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
