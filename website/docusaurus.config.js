@@ -17,13 +17,23 @@ const normalise = (label, {strip = [], special = []} = {}) => {
     return title(cleaned, {special});
 };
 
+const PLURAL_SPECIAL= [
+    'API',
+    'DataFrame',
+    'RDD',
+    'UDF',
+    'UDAF',
+].flatMap(value => [value, `${value}s`])
+
+const COMMON_SPECIAL = ['IO', 'JSON', 'JVM', ...PLURAL_SPECIAL]
+
 const CATEGORY = {
     strip:   [/^m\d+-/],              // drops m1-, m2-, m10-, … (one regex covers all)
-    special: ['IO', 'API', 'JSON', 'JVM', 'DataFrame', 'DataFrames', 'UDF', 'UDFs', 'UDAF', 'UDAFs'],
+    special: [...COMMON_SPECIAL],
 };
 
 const DOCUMENT = {
-    special: ['IO', 'API', 'JSON', 'JVM', 'DataFrame', 'DataFrames', 'UDF', 'UDFs', 'UDAF', 'UDAFs'],
+    special: [...COMMON_SPECIAL],
 };
 
 function normaliseSidebarLabels(items, titleById) {
