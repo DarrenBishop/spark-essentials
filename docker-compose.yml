@@ -23,6 +23,9 @@ services:
       HOME: /opt/spark/work-dir
       SPARK_SUBMIT_OPTS: "-Duser.home=/opt/spark/work-dir"
       SPARK_OPTS: "-Dscala.shell.histfile=/tmp/.spark_history"
+      VIRTUAL_DOMAIN: *network-name
+      VIRTUAL_PORT: 8080
+      VIRTUAL_PATHS: "/cluster:4040"
     ports:
       - "7077:7077"
       - "9090:8080"
