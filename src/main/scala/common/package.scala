@@ -1,6 +1,7 @@
 import org.apache.spark.sql._
 
-import java.nio.file.Path
+import java.io.File
+import java.nio.file.{FileSystems, Path}
 import java.util.Properties
 import scala.language.implicitConversions
 
@@ -128,6 +129,11 @@ package object common { outer =>
 
   implicit class PathOps(parent: Path) {
     def / (path: String): Path = Path.of(parent.toString, path)
+
+    def /# (filter: String = "*"): Int = {
+      lazy val matcher = FileSystems.getDefault.getPathMatcher(s"glob:$filter")
+      parent.toFile.listFiles(file => filter == "*" || matcher.matches(file.toPath.getFileName)).length
+    }
   }
 
   implicit def pathToString(path: Path): String = path.toString
