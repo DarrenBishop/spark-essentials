@@ -125,11 +125,6 @@ object Mdoc extends AutoPlugin {
       "VERSION" -> version.value
     ),
     mdocFiles := Nil,
-    mdocExtraArguments :=  Nil,
-    mdocExtraArguments += mdocVerbose.?(_.filter(identity).as("--verbose true")).value,
-    mdocExtraArguments += mdocNoLiveReload.?(_.filter(identity).as("--no-livereload")).value,
-    mdocExtraArguments += mdocAllowCodeFenceIndented.!("--allow-code-fence-indented").value,
-    mdocExtraArguments += mdocAllowCodeFenceBlockquote.!("--allow-code-fence-blockquote").value,
   )
 
   override def projectSettings: Settings =
@@ -140,18 +135,17 @@ object Mdoc extends AutoPlugin {
       mdocDirectory := baseDirectory.value / "docs",
       mdocFiles := (ThisBuild / mdocFiles).value,
       mdocVariables := (ThisBuild / mdocVariables).value,
-      mdocExtraArguments := (ThisBuild / mdocExtraArguments).value,
       mdocDocumented := (mdocDirectory.value ** "*.md").get().nonEmpty,
       mdocVerbose := true,
       mdocNoLiveReload := true,
       mdocAllowCodeFenceIndented := true,
       mdocAllowCodeFenceBlockquote := true,
-      mdocExtraArguments ++= Seq(
-        "--exclude **/.DS_Store",
-        "--exclude .DS_Store",
-      ),
+      mdocExtraArguments += mdocVerbose.!("--verbose true").value,
+      mdocExtraArguments += mdocNoLiveReload.!("--no-livereload").value,
+      mdocExtraArguments += mdocAllowCodeFenceIndented.!("--allow-code-fence-indented").value,
+      mdocExtraArguments += mdocAllowCodeFenceBlockquote.!("--allow-code-fence-blockquote").value,
+      mdocExtraArguments ++= Seq("--exclude **/.DS_Store", "--exclude .DS_Store"),
       mdocExtraArguments ++= mdocDocumentedInsAndOuts.value,
-
       mdocExtraArguments ++= mdocFiles.value.flatMap {
         case (in, out) => Seq("--in", s"$in", "--out", s"$out")
       },
