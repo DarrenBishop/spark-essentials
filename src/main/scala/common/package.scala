@@ -1,4 +1,4 @@
-import org.apache.spark.sql.{Column, DataFrame, DataFrameReader, Dataset, SaveMode, SparkSession}
+import org.apache.spark.sql._
 
 import java.nio.file.Path
 import java.util.Properties
@@ -41,8 +41,11 @@ package object common { outer =>
 
   implicit class SparkSessionOps(val session: SparkSession) extends AnyVal {
 
-    def readCsv(path: Path, header: Boolean = true, inferSchema: Boolean = true, sep: String = ", ", nullValue: String = ""): DataFrame =
+    def readCsv(path: Path, header: Boolean = true, inferSchema: Boolean = true, sep: String = ",", nullValue: String = ""): DataFrame =
       session.read.csv(path, header, inferSchema, sep, nullValue)
+
+    def readJson(path: Path, inferSchema: Boolean = true): DataFrame =
+      session.read.json(path, inferSchema)
 
     def readTable(table: Table): DataFrame = session.read.table(table.name)
 
@@ -89,7 +92,28 @@ package object common { outer =>
   }
 
   implicit class DataFrameReaderOps(val reader: DataFrameReader) extends AnyVal {
-    def table(table: Table): DataFrame = {
+
+    private def report[R](block: => R)(implicit call: Caller): R = {
+      call.invoked(fn => println(s"Read via extension method: $fn"))
+      block
+    }
+
+    def csv(path: Path, header: Boolean = true, inferSchema: Boolean = true, sep: String = ", ", nullValue: String = "")(implicit call: Caller): DataFrame = report {
+      reader
+        .option("header", header)
+        .option("inferSchema", inferSchema)
+        .option("sep", sep)
+        .option("nullValue", nullValue)
+        .csv(path)
+    }
+
+    def json(path: Path, inferSchema: Boolean = true)(implicit call: Caller): DataFrame = report {
+      reader
+        .option("inferSchema", inferSchema)
+        .json(path)
+    }
+
+    def table(table: Table)(implicit call: Caller): DataFrame = report {
       println("Reading from Postgres...")
       reader
         .format("jdbc")
@@ -100,19 +124,6 @@ package object common { outer =>
         .option("dbtable", s"public.${table.name}")
         .load()
     }
-
-    def json(path: Path, inferSchema: Boolean = true): DataFrame =
-      reader
-        .option("inferSchema", inferSchema)
-        .json(path)
-
-    def csv(path: Path, header: Boolean = true, inferSchema: Boolean = true, sep: String = ", ", nullValue: String = ""): DataFrame =
-      reader
-        .option("header", header)
-        .option("inferSchema", inferSchema)
-        .option("sep", sep)
-        .option("nullValue", nullValue)
-        .csv(path)
   }
 
   implicit class PathOps(parent: Path) {
