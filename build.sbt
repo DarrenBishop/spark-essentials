@@ -49,7 +49,6 @@ lazy val docs = (project in file("site"))
   .dependsOn(`spark-essentials`, common)
   .settings(
     scalacOptions ++= scalacOptionsTask.value,
-    javaOptions += "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
     mdocFiles +=
       ((ThisBuild / baseDirectory).value / "HadoopWindowsUserSetup.md" -> target.value / "mdoc/01-Welcome/HadoopWindowsUserSetup.md"),
   )
