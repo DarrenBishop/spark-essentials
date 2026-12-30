@@ -158,7 +158,7 @@ higher-level of abstraction to the (Spark) Cluster-level; they:
  - Run the tasks assigned by the Spark Driver
  - Report their state and results to the Spark Driver
 
-### Execution Modes
+### Deploy Modes
 
  - Cluster
  - Client
@@ -378,3 +378,49 @@ flowchart TB
 #### Local Mode
 
  - The entire application runs on the same machine
+
+## Deploy a Spark Application
+
+ - Package a JAR
+ - Ship the JAR + data on to the cluster (i.e. somewhere accessible to
+   all nodes/executors on the clusters)
+ - Submit the JAR to Spark
+    ```bash title="bin/spark-submit"
+    #! /usr/bin/env bash
+    
+    exec docker compose exec spark-master /opt/spark/bin/spark-submit \
+        ${SPARK_MASTER:---master spark://spark-master:7077} ${SPARK_DEPLOY_MODE:---deploy-mode client} \
+        "$@"
+    ```
+
+> [!TIP]
+> Create a JAR artifact in via IntelliJ and use `.../spark-apps` directory bound
+> by Docker Compose as the output path i.e.
+>
+> > `File > Project Structure > Artifcats > + > Other`
+>
+> ![img.png](intellij_artifacts.png)
+>
+> This allows you to build an ***Uber JAR*** containing any code in
+> submodules you may have created to organise you project e.g. `common`.
+
+
+> [!TIP]
+> Using the local `spark-submit` script and the artifact created via IntelliJ:
+>
+> ```bash
+> spark-submit --master spark://spark-master:7077 --deploy-mode client \
+>   --class part6.practical.Deployment \
+>   /opt/spark-apps/spark-essentials.jar \
+>   /opt/spark-data/movies.json \
+>   /opt/spark-data/good-comedies.json
+> ```
+>
+> or just
+>
+> ```bash
+> spark-submit  --class part6.practical.Deployment \
+>   /opt/spark-apps/spark-essentials.jar \
+>   /opt/spark-data/movies.json \
+>   /opt/spark-data/good-comedies.json
+> ```
